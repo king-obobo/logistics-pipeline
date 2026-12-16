@@ -1,8 +1,10 @@
 import os
 from pathlib import Path
 from dotenv import load_dotenv
+from logging_setup import setup_logger
 
 load_dotenv()
+logger = setup_logger("logistics.downloader")
 
 import kaggle
 
@@ -32,7 +34,7 @@ def delete_unwanted_files(output_path: Path, filenames: tuple[str, ...] = UNWANT
         target = output_path / filename
         if target.is_file():
             target.unlink()
-            print(f"Deleted unwanted file: {target}")
+            logger.info(f"Deleted unwanted file: {target}")
 
 
 def download_df(dataset: str = DEFAULT_DATASET, output_dir: str = "data") -> None:
@@ -41,7 +43,7 @@ def download_df(dataset: str = DEFAULT_DATASET, output_dir: str = "data") -> Non
     if has_existing_data(output_path):
         # Clean up unwanted files even if skipping a fresh download
         delete_unwanted_files(output_path)
-        print(f"Skipping download: files already exist in '{output_path}'.")
+        logger.info(f"Skipping download: files already exist in '{output_path}'.")
         return
 
     if not os.environ.get("KAGGLE_USERNAME") or not os.environ.get("KAGGLE_KEY"):
@@ -50,7 +52,7 @@ def download_df(dataset: str = DEFAULT_DATASET, output_dir: str = "data") -> Non
     output_path.mkdir(parents=True, exist_ok=True)
     api = kaggle.KaggleApi()
     api.authenticate()
-    print("kaggle.com: authenticated")
+    logger.info("kaggle.com: authenticated")
     api.dataset_download_cli(dataset, unzip=True, path=str(output_path))
 
     # Remove downloaded zip archives after extraction
