@@ -15,8 +15,8 @@ The required Python version is also recorded in `.python-version`.
 Run these commands in PowerShell, replacing `<repository-url>` with the Git URL:
 
 ```powershell
-git clone <repository-url>
-cd capstone_project
+git clone https://github.com/king-obobo/logistics-pipeline.git
+cd logistics_pipeline
 uv sync --locked
 ```
 
