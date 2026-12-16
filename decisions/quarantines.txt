@@ -1,0 +1,8 @@
+drivers table
+- quarantine rows where termination_date is null
+fuel_purchase table
+- Quarantine rows that have null values at either or both of these columns (truck_id, driver_id)
+safety_incidents table:
+- Quarantine the row without driver_id
+trips table:
+- Quarantine any row where any of these columns (driver_id, truck_id, trailer_id) have null values 
