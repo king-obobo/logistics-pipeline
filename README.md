@@ -16,7 +16,7 @@ Run these commands in PowerShell, replacing `<repository-url>` with the Git URL:
 
 ```powershell
 git clone https://github.com/king-obobo/logistics-pipeline.git
-cd logistics_pipeline
+cd logistics-pipeline
 uv sync --locked
 ```
 
