@@ -52,10 +52,25 @@ docker compose up -d postgres
 docker compose ps
 ```
 
-The database is available on `localhost` at the port in `POSTGRES_PORT` (default `5432`). Stop the service with:
+The database is available on `localhost` at the port in `POSTGRES_PORT` (default `5433`). Stop the service with:
 
 ```powershell
 docker compose down
 ```
 
-The Compose file also defines a migration service, but there are currently no migration files in `migrations\`. Do not run that service until migration scripts have been added.
+Apply the SQL schema files with:
+
+```powershell
+docker compose run --rm migrate
+```
+
+After the CSV files are present in `data\`, run the validated ingestion:
+
+```powershell
+uv run python -m src.ingest
+```
+
+The importer validates each row with Pydantic, quarantines invalid rows in the
+`logistics_quarantine` schema with sensitive values redacted, and upserts accepted
+rows by primary key. Re-running it updates changed CSV values and does not rewrite
+unchanged rows.
