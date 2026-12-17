@@ -1,8 +1,19 @@
-drivers table
-- quarantine rows where termination_date is null
-fuel_purchase table
-- Quarantine rows that have null values at either or both of these columns (truck_id, driver_id)
-safety_incidents table:
-- Quarantine the row without driver_id
-trips table:
-- Quarantine any row where any of these columns (driver_id, truck_id, trailer_id) have null values 
+drivers:
+- Accept a null termination_date for Active drivers.
+- Quarantine rows where Active/Terminated status conflicts with termination_date.
+
+trips:
+- Preserve null driver_id, truck_id, and trailer_id values.
+- Quarantine non-null references that do not exist in the referenced table.
+
+fuel_purchases:
+- Preserve null truck_id and driver_id values.
+- Quarantine non-null references that do not exist in the referenced table.
+
+safety_incidents:
+- Preserve null truck_id and driver_id values.
+- Quarantine non-null references that do not exist in the referenced table.
+
+All tables:
+- Quarantine invalid rows with structured validation reasons and a redacted copy of the source row.
+- Upsert by the table's primary key, updating changed CSV values and leaving unchanged values untouched.
