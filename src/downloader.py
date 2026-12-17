@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 from dotenv import load_dotenv
-from logging_setup import setup_logger
+from .logging_setup import setup_logger
 
 load_dotenv()
 logger = setup_logger("logistics.downloader")

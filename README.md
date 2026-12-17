@@ -32,39 +32,30 @@ Copy-Item .env.example .env
 
 Edit `.env` and replace the example values as needed. The downloader requires `KAGGLE_USERNAME` and `KAGGLE_KEY`; the PostgreSQL service uses `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, and optionally `POSTGRES_PORT`. Keep `.env` private: it is excluded from Git. Do not commit credentials.
 
-## Download the dataset (optional)
+## Run the complete pipeline
 
-After adding valid Kaggle credentials to `.env`, run:
-
-```powershell
-uv run python scripts/downloader.py
-```
-
-The script downloads the dataset configured by `KAGGLE_DATASET` (default: `yogape/logistics-operations-database`) into `data\`. The `data` directory is Git-ignored, so each collaborator should download it locally if they need it. If suitable data files already exist there, the downloader skips downloading again.
-
-
-## Optional: start PostgreSQL
-
-With Docker Desktop running and the database values configured in `.env`, start PostgreSQL:
+With valid Kaggle credentials and database settings in `.env`, and Docker
+Desktop running, start the pipeline from the repository root:
 
 ```powershell
-docker compose up -d postgres
-docker compose ps
+uv run python main.py
 ```
 
-The database is available on `localhost` at the port in `POSTGRES_PORT` (default `5433`). Stop the service with:
+`main.py` downloads the dataset configured by `KAGGLE_DATASET` (default:
+`yogape/logistics-operations-database`), starts PostgreSQL with Docker Compose,
+runs the SQL migrations, and ingests the CSV files from `data\`. The downloader
+skips the download when data files already exist. Override the dataset or data
+directory with `--dataset` and `--data-dir`:
 
 ```powershell
-docker compose down
+uv run python main.py --dataset owner/dataset --data-dir data
 ```
 
-Apply the SQL schema files with:
+The database is available on `localhost` at the port in `POSTGRES_PORT`
+(default `5433`). Stop it with `docker compose down`.
 
-```powershell
-docker compose run --rm migrate
-```
-
-After the CSV files are present in `data\`, run the validated ingestion:
+To re-run ingestion without downloading, starting PostgreSQL, or applying
+migrations, use:
 
 ```powershell
 uv run python -m src.ingest
