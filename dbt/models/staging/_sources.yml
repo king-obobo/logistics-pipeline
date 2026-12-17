@@ -1,0 +1,18 @@
+version: 2
+
+sources:
+  - name: logistics_oltp
+    schema: logistics_oltp
+    tables:
+      - name: drivers
+      - name: trucks
+      - name: trailers
+      - name: customers
+      - name: facilities
+      - name: routes
+      - name: loads
+      - name: trips
+      - name: delivery_events
+      - name: fuel_purchases
+      - name: maintenance_records
+      - name: safety_incidents
