@@ -1,0 +1,7 @@
+name: logistics_pipeline
+version: "1.0.0"
+config-version: 2
+
+profile: logistics_pipeline
+model-paths: ["models"]
+clean-targets: ["target", "dbt_packages"]

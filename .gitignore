@@ -9,7 +9,11 @@ wheels/
 # Virtual environments
 .venv
 .env
+/dbt/.user.yml
+/dbt/target/
+/dbt/dbt_packages/
 
 # Other folders to ignore
 data
 logs
+dbt/target
