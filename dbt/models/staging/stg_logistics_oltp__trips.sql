@@ -1,3 +1,5 @@
+{{ config(event_time='dispatch_date') }}
+
 select
     trip_id,
     load_id,

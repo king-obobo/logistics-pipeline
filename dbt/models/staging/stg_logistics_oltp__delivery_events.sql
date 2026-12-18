@@ -1,3 +1,5 @@
+{{ config(event_time='scheduled_datetime') }}
+
 select
     event_id,
     load_id,

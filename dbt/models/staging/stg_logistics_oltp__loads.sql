@@ -1,3 +1,5 @@
+{{ config(event_time='load_date') }}
+
 select
     load_id,
     customer_id,
