@@ -24,18 +24,20 @@ uv sync --locked
 
 ## Environment configuration
 
-If you plan to use the Kaggle downloader or PostgreSQL service, create your local environment file:
+Create a local environment file for PostgreSQL and the optional Kaggle downloader:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Edit `.env` and replace the example values as needed. The downloader requires `KAGGLE_USERNAME` and `KAGGLE_KEY`; the PostgreSQL service uses `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, and optionally `POSTGRES_PORT`. Keep `.env` private: it is excluded from Git. Do not commit credentials.
+Edit `.env` and replace the example PostgreSQL values as needed. Set `DBT_SCHEMA` to a unique schema suffix for your work (for example, `dbt_hez`) so collaborators do not overwrite each other's dbt models. The downloader requires `KAGGLE_USERNAME` and `KAGGLE_KEY` only when it needs to fetch the dataset. Keep `.env` private: it is excluded from Git. Do not commit credentials.
 
 ## Run the complete pipeline
 
-With valid Kaggle credentials and database settings in `.env`, and Docker
-Desktop running, start the pipeline from the repository root:
+The `data\` directory is not tracked by Git. To populate it on a fresh clone,
+either provide Kaggle credentials in `.env` or place the required dataset CSVs
+there yourself. With Docker Desktop running and database settings in `.env`,
+start the pipeline from the repository root:
 
 ```powershell
 uv run python main.py
@@ -66,36 +68,23 @@ The importer validates each row with Pydantic, quarantines invalid rows in the
 rows by primary key. Re-running it updates changed CSV values and does not rewrite
 unchanged rows.
 
-## Set up dbt
+## Build the dbt models
 
-The shared dbt project and PostgreSQL profile are in `dbt/`. The profile reads
-connection settings from environment variables; it contains no credentials.
-Each developer should create their own ignored `.env` from `.env.example` and
-set `DBT_SCHEMA` to a unique schema name (for example, `dbt_hez`) so concurrent
-development does not overwrite another developer's models. Do not commit `.env`.
-
-Install the project dependencies and make sure PostgreSQL is running with the
-`logistics_oltp` schema initialized (for example, by running the complete
-pipeline above). Then run dbt from the repository root in PowerShell:
+The dbt project, PostgreSQL profile, snapshots, marts, and package manifest are
+in `dbt\`. The profile reads its connection details from `.env`; it contains
+no credentials. First make sure the database is running and populated with the
+`logistics_oltp` tables by following **Run the complete pipeline** above. Then
+run these commands from the repository root in PowerShell:
 
 ```powershell
-uv sync --locked
+uv run --env-file .env dbt deps --project-dir dbt
 uv run --env-file .env dbt debug --project-dir dbt --profiles-dir dbt
-```
-
-The explicit `--profiles-dir dbt` makes dbt use the checked-in profile instead
-of looking for a `profiles.yml` in the developer's home directory. The checked-in
-`dbt/models/staging/_sources.yml` declares the existing `logistics_oltp` tables.
-The staging models select from these sources and normalize categorical text
-values. Run the staging models after the database is ready:
-
-```powershell
-uv run --env-file .env dbt run --select staging --project-dir dbt --profiles-dir dbt
-```
-
-Reference a source in additional models with `source('logistics_oltp', 'loads')`.
-Validate the project configuration with:
-
-```powershell
 uv run --env-file .env dbt parse --project-dir dbt --profiles-dir dbt
+uv run --env-file .env dbt build --project-dir dbt --profiles-dir dbt
 ```
+
+`dbt deps` installs the pinned `dbt_utils` package. The explicit
+`--profiles-dir dbt` makes dbt use the checked-in profile instead of looking
+for one in your home directory. `dbt build` runs the staging models, snapshots,
+dimensions, facts, and their data tests in dependency order. Run it again after
+ingesting new source data to update the models and snapshot history.

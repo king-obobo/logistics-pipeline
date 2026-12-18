@@ -1,0 +1,56 @@
+# SCD Type 2 sources. My OLTP tables have no updated_at column, so I use the
+# `check` strategy: a new version is written when any column in check_cols changes.
+#
+# dbt_valid_to_current stores a far-future date instead of NULL on the open version,
+# which makes the fact-to-dimension "between valid_from and valid_to" join simple.
+#
+# I am deliberately NOT tracking (volatile, would create a version on every change):
+#   drivers.years_experience, customers.annual_revenue_potential
+
+snapshots:
+  - name: snap_driver
+    relation: ref('stg_logistics_oltp__drivers')
+    config:
+      unique_key: driver_id
+      strategy: check
+      check_cols:
+        - first_name
+        - last_name
+        - hire_date
+        - termination_date
+        - license_state
+        - home_terminal
+        - employment_status
+        - cdl_class
+      dbt_valid_to_current: "'9999-12-31 00:00:00'::timestamp"
+
+  - name: snap_truck
+    relation: ref('stg_logistics_oltp__trucks')
+    config:
+      unique_key: truck_id
+      strategy: check
+      check_cols:
+        - unit_number
+        - make
+        - model_year
+        - vin
+        - acquisition_date
+        - fuel_type
+        - tank_capacity_gallons
+        - status
+        - home_terminal
+      dbt_valid_to_current: "'9999-12-31 00:00:00'::timestamp"
+
+  - name: snap_customer
+    relation: ref('stg_logistics_oltp__customers')
+    config:
+      unique_key: customer_id
+      strategy: check
+      check_cols:
+        - customer_name
+        - customer_type
+        - primary_freight_type
+        - credit_terms_days
+        - account_status
+        - contract_start_date
+      dbt_valid_to_current: "'9999-12-31 00:00:00'::timestamp"

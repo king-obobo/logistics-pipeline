@@ -1,0 +1,150 @@
+version: 2
+
+models:
+  # ---------------- dimensions ----------------
+  - name: dim_date
+    columns:
+      - name: date_key
+        data_tests: [unique, not_null]
+
+  - name: dim_driver
+    columns:
+      - name: driver_key
+        data_tests: [unique, not_null]
+    data_tests:
+      - dbt_utils.mutually_exclusive_ranges:
+          arguments:
+            lower_bound_column: valid_from
+            upper_bound_column: valid_to
+            partition_by: driver_id
+            gaps: not_allowed
+
+  - name: dim_truck
+    columns:
+      - name: truck_key
+        data_tests: [unique, not_null]
+    data_tests:
+      - dbt_utils.mutually_exclusive_ranges:
+          arguments:
+            lower_bound_column: valid_from
+            upper_bound_column: valid_to
+            partition_by: truck_id
+            gaps: not_allowed
+
+  - name: dim_customer
+    columns:
+      - name: customer_key
+        data_tests: [unique, not_null]
+    data_tests:
+      - dbt_utils.mutually_exclusive_ranges:
+          arguments:
+            lower_bound_column: valid_from
+            upper_bound_column: valid_to
+            partition_by: customer_id
+            gaps: not_allowed
+
+  - name: dim_trailer
+    columns:
+      - name: trailer_key
+        data_tests: [unique, not_null]
+
+  - name: dim_facility
+    columns:
+      - name: facility_key
+        data_tests: [unique, not_null]
+
+  - name: dim_route
+    columns:
+      - name: route_key
+        data_tests: [unique, not_null]
+
+  - name: dim_load_profile
+    columns:
+      - name: load_profile_key
+        data_tests: [unique, not_null]
+
+  - name: dim_location
+    columns:
+      - name: location_key
+        data_tests: [unique, not_null]
+
+  # ---------------- facts ----------------
+  - name: fct_loads
+    columns:
+      - name: load_id
+        data_tests: [unique, not_null]
+      - name: load_date_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_date'), field: date_key}}
+      - name: customer_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_customer'), field: customer_key}}
+      - name: route_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_route'), field: route_key}}
+      - name: load_profile_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_load_profile'), field: load_profile_key}}
+
+  - name: fct_trips
+    columns:
+      - name: trip_id
+        data_tests: [unique, not_null]
+      - name: dispatch_date_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_date'), field: date_key}}
+      - name: driver_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_driver'), field: driver_key}}
+      - name: truck_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_truck'), field: truck_key}}
+      - name: trailer_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_trailer'), field: trailer_key}}
+      - name: customer_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_customer'), field: customer_key}}
+      - name: route_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_route'), field: route_key}}
+
+  - name: fct_delivery_events
+    columns:
+      - name: event_id
+        data_tests: [unique, not_null]
+      - name: scheduled_date_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_date'), field: date_key}}
+      - name: actual_date_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_date'), field: date_key}}
+      - name: facility_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_facility'), field: facility_key}}
+      - name: driver_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_driver'), field: driver_key}}
+      - name: truck_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_truck'), field: truck_key}}
+      - name: customer_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_customer'), field: customer_key}}
+
+  - name: fct_fuel_purchases
+    columns:
+      - name: fuel_purchase_id
+        data_tests: [unique, not_null]
+      - name: purchase_date_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_date'), field: date_key}}
+      - name: truck_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_truck'), field: truck_key}}
+      - name: driver_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_driver'), field: driver_key}}
+      - name: location_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_location'), field: location_key}}

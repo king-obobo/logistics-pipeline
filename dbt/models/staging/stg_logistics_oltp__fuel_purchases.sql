@@ -1,3 +1,5 @@
+{{ config(event_time='purchase_date') }}
+
 select
     fuel_purchase_id,
     trip_id,
