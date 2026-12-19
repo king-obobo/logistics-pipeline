@@ -88,3 +88,36 @@ uv run --env-file .env dbt build --project-dir dbt --profiles-dir dbt
 for one in your home directory. `dbt build` runs the staging models, snapshots,
 dimensions, facts, and their data tests in dependency order. Run it again after
 ingesting new source data to update the models and snapshot history.
+
+## Run the business reports
+
+Each business question is answered by one SQL file in
+`dbt\models\marts\reports\`, named `rpt_<question>.sql`. The reports read from the
+dimension and fact tables, so build the dbt models first by following **Build the
+dbt models** above. Then run these commands from the repository root in PowerShell.
+
+Preview one report's results in the terminal (replace `<report_name>` with the file
+name without `.sql`):
+
+```powershell
+uv run --env-file .env dbt show --select <report_name> --project-dir dbt --profiles-dir dbt
+```
+
+Add `--limit 50` to see more rows (the default is 5).
+
+Build every report as a table or view in your schema (the one set by `DBT_SCHEMA`
+in `.env`), so you can query it from any SQL client:
+
+```powershell
+uv run --env-file .env dbt run --select path:models/marts/reports --project-dir dbt --profiles-dir dbt
+```
+
+### Add a new report
+
+1. Create a branch, for example `git checkout -b feature/data-reports`.
+2. Add `rpt_<question>.sql` to `dbt\models\marts\reports\`. Select from the models
+   with `{{ ref('fct_loads') }}`, `{{ ref('dim_route') }}` and so on, not from raw
+   table names.
+3. Run it with `dbt show` and check the output makes sense.
+4. Commit, push and open a pull request.
+
