@@ -4,6 +4,7 @@ import hashlib
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -247,6 +248,31 @@ def validation_errors(error: ValidationError) -> list[dict[str, str]]:
     ]
 
 
+def pickup_actual_times(path: Path) -> dict[str, datetime]:
+    pickup_times: dict[str, datetime] = {}
+    with path.open("r", encoding="utf-8-sig", newline="") as source:
+        reader = csv.DictReader(source)
+        for raw in reader:
+            if None in raw or (raw.get("event_type") or "").strip().casefold() != "pickup":
+                continue
+
+            cleaned = {
+                key: value.strip() if isinstance(value, str) and value.strip() else None
+                for key, value in raw.items()
+            }
+            try:
+                record = DeliveryEvent.model_validate(cleaned)
+            except ValidationError:
+                continue
+
+            actual_time = record.actual_datetime
+            previous_time = pickup_times.get(record.trip_id)
+            if previous_time is None or actual_time < previous_time:
+                pickup_times[record.trip_id] = actual_time
+
+    return pickup_times
+
+
 def import_file(
     cursor: psycopg.Cursor,
     batch_id: UUID,
@@ -271,6 +297,11 @@ def import_file(
         statement, columns, primary_key = upsert_statement(table)
         seen_keys: set[str] = set()
         pending: list[tuple] = []
+        trip_pickup_times = (
+            pickup_actual_times(path)
+            if table.table == "delivery_events"
+            else {}
+        )
 
         def flush() -> None:
             if pending:
@@ -327,6 +358,20 @@ def import_file(
                             "field": field,
                             "code": "unknown_foreign_key",
                             "message": f"{foreign_key} does not exist in {parent_table}",
+                        }
+                    )
+
+            if (
+                table.table == "delivery_events"
+                and record["event_type"].strip().casefold() == "delivery"
+            ):
+                pickup_time = trip_pickup_times.get(record["trip_id"])
+                if pickup_time is not None and record["actual_datetime"] < pickup_time:
+                    reasons.append(
+                        {
+                            "field": "actual_datetime",
+                            "code": "delivery_before_pickup",
+                            "message": "Delivery actual time is earlier than the trip's pickup actual time",
                         }
                     )
 

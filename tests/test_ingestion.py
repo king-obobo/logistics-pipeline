@@ -1,11 +1,27 @@
+import csv
+import tempfile
 import unittest
 from datetime import date, datetime, timezone
 from decimal import Decimal
+from pathlib import Path
+from uuid import uuid4
 
 from pydantic import ValidationError
 
-from src.ingest import redact_payload
+from src.ingest import Counts, TABLES, import_file, redact_payload
 from src.models import DeliveryEvent, Driver, Trip
+
+
+class RecordingCursor:
+    def __init__(self):
+        self.executed = []
+        self.executed_many = []
+
+    def execute(self, query, params):
+        self.executed.append((query, params))
+
+    def executemany(self, query, params):
+        self.executed_many.append((query, list(params)))
 
 
 class IngestionModelTests(unittest.TestCase):
@@ -89,6 +105,68 @@ class IngestionModelTests(unittest.TestCase):
         self.assertEqual(payload["date_of_birth"], "[REDACTED]")
         self.assertEqual(payload["fuel_card_number"], "[REDACTED]")
         self.assertEqual(payload["driver_id"], "DRV00001")
+
+    def test_delivery_before_pickup_is_quarantined_regardless_of_row_order(self):
+        fields = list(DeliveryEvent.model_fields)
+        rows = [
+            {
+                "event_id": "EVT00000002",
+                "load_id": "LOAD00000001",
+                "trip_id": "TRIP00000001",
+                "event_type": "Delivery",
+                "facility_id": "FAC00001",
+                "scheduled_datetime": "2022-01-01 12:00:00",
+                "actual_datetime": "2022-01-01 09:00:00",
+                "detention_minutes": "0",
+                "on_time_flag": "true",
+                "location_city": "Denver",
+                "location_state": "CO",
+            },
+            {
+                "event_id": "EVT00000001",
+                "load_id": "LOAD00000001",
+                "trip_id": "TRIP00000001",
+                "event_type": "Pickup",
+                "facility_id": "FAC00001",
+                "scheduled_datetime": "2022-01-01 10:00:00",
+                "actual_datetime": "2022-01-01 10:00:00",
+                "detention_minutes": "0",
+                "on_time_flag": "true",
+                "location_city": "Denver",
+                "location_state": "CO",
+            },
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "delivery_events.csv"
+            with path.open("w", encoding="utf-8", newline="") as output:
+                writer = csv.DictWriter(output, fieldnames=fields)
+                writer.writeheader()
+                writer.writerows(rows)
+
+            cursor = RecordingCursor()
+            counts = Counts()
+            import_file(
+                cursor,
+                uuid4(),
+                path,
+                next(table for table in TABLES if table.table == "delivery_events"),
+                {
+                    "delivery_events": set(),
+                    "loads": {"LOAD00000001"},
+                    "trips": {"TRIP00000001"},
+                    "facilities": {"FAC00001"},
+                },
+                {},
+                {},
+                counts,
+            )
+
+        self.assertEqual((counts.seen, counts.accepted, counts.quarantined), (2, 1, 1))
+        self.assertEqual(cursor.executed[0][1][3], "EVT00000002")
+        self.assertEqual(
+            cursor.executed[0][1][4].obj[0]["code"],
+            "delivery_before_pickup",
+        )
 
 
 if __name__ == "__main__":
