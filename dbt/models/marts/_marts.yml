@@ -148,3 +148,56 @@ models:
       - name: location_key
         data_tests:
           - relationships: {arguments: {to: ref('dim_location'), field: location_key}}
+
+  - name: fct_business_metrics
+    description: >
+      Endpoint-ready long-form table unioning the individual report models.
+      Each question_id identifies one business question; dimension_value and
+      period_start identify its result row.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - question_id
+              - dimension_name
+              - dimension_value
+              - period_start
+    columns:
+      - name: question_id
+        description: Stable identifier for the overview or one business question.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - data_landscape_overview
+                  - monthly_total_revenue
+                  - revenue_by_customer
+                  - revenue_by_route
+                  - loads_by_status
+                  - monthly_on_time_delivery_rate
+                  - average_late_minutes_by_event_type
+                  - fuel_efficiency_by_truck
+                  - monthly_fuel_spend
+                  - maintenance_cost_by_truck
+                  - safety_incidents_by_type
+      - name: question
+        description: Human-readable business question.
+        data_tests: [not_null]
+      - name: section_order
+        description: Sort overview rows before individual business-question rows.
+        data_tests: [not_null]
+      - name: dimension_name
+        description: Name of the grouping dimension, such as month, customer, or truck.
+        data_tests: [not_null]
+      - name: dimension_value
+        description: Label for this result row's grouping value.
+        data_tests: [not_null]
+      - name: period_start
+        description: First day of the period for time-series results; null otherwise.
+      - name: metric_value
+        description: Numeric result; interpret it using metric_unit.
+        data_tests: [not_null]
+      - name: metric_unit
+        description: Unit for metric_value, such as currency, percent, or miles_per_gallon.
+        data_tests: [not_null]
