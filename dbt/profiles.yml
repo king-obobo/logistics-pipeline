@@ -3,10 +3,10 @@ logistics_pipeline:
   outputs:
     dev:
       type: postgres
-      host: localhost
+      host: "{{ env_var('POSTGRES_HOST', 'localhost') }}"
       user: "{{ env_var('POSTGRES_USER') }}"
       password: "{{ env_var('POSTGRES_PASSWORD') }}"
       port: "{{ env_var('POSTGRES_PORT', '5433') | int }}"
       dbname: "{{ env_var('POSTGRES_DB') }}"
       schema: "{{ env_var('DBT_SCHEMA', 'dbt_dev') }}"
-      threads: 4
+      threads: "{{ env_var('DBT_THREADS', '4') | int }}"

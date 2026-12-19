@@ -1,0 +1,12 @@
+.env
+.git
+.venv
+__pycache__
+*.py[cod]
+airflow/logs
+data
+dbt/dbt_packages
+dbt/logs
+dbt/target
+logs
+notebooks
