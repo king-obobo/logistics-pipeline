@@ -65,8 +65,9 @@ uv run python -m src.ingest
 
 The importer validates each row with Pydantic, quarantines invalid rows in the
 `logistics_quarantine` schema with sensitive values redacted, and upserts accepted
-rows by primary key. Re-running it updates changed CSV values and does not rewrite
-unchanged rows.
+rows by primary key. It also quarantines delivery events whose actual timestamp
+precedes that trip's pickup. Re-running it updates changed CSV values and does
+not rewrite unchanged rows.
 
 ## Build the dbt models
 

@@ -16,4 +16,4 @@ wheels/
 # Other folders to ignore
 data
 logs
-dbt/target
+dbt/logs
