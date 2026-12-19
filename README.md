@@ -89,3 +89,58 @@ uv run --env-file .env dbt build --project-dir dbt --profiles-dir dbt
 for one in your home directory. `dbt build` runs the staging models, snapshots,
 dimensions, facts, and their data tests in dependency order. Run it again after
 ingesting new source data to update the models and snapshot history.
+
+## Business metrics for API use
+
+Each business question has its own `rpt_...` model in
+`dbt/models/marts/reports/`. The `fct_business_metrics` model in
+`dbt/models/marts/fastapi_endpoint/` unions those reports into one table in the
+configured dbt marts schema for FastAPI to query. The first report is a data
+landscape overview with counts for customers, drivers, trucks, trailers,
+facilities, routes, loads, trips, delivery events, deliveries, completed
+deliveries, fuel purchases, maintenance records, and safety incidents. A
+delivery is a delivery-type event; a completed delivery has an actual timestamp.
+
+The table also contains these business-question metrics:
+
+1. Total load revenue by month
+2. Total load revenue by customer
+3. Total load revenue by route
+4. Load count by status
+5. On-time delivery-event rate by scheduled month
+6. Average late minutes by completed delivery-event type
+7. Distance-weighted fuel efficiency by truck
+8. Fuel spend by purchase month
+9. Maintenance cost by truck
+10. Safety incident count by incident type
+
+The table uses a common long-form shape: `question_id`, `question`,
+`section_order`, `dimension_name`, `dimension_value`, `period_start`,
+`metric_value`, and `metric_unit`. Time-series metrics populate `period_start`;
+other metrics leave it null. Results are not inherently ordered; use
+`ORDER BY section_order, question_id, period_start NULLS LAST, dimension_value`
+to show the overview first. Consumers should filter by `question_id` and use
+`metric_unit` when formatting values. FastAPI can read the materialized table
+after `dbt build` has refreshed it.
+
+## Run the metrics API
+
+After building the dbt models and configuring `.env`, start the API from the
+repository root:
+
+```powershell
+uv run --env-file .env uvicorn src.api:app --reload
+```
+
+The API exposes `GET /metrics` and accepts an optional `question_id` query
+parameter, for example `http://127.0.0.1:8000/metrics?question_id=monthly_total_revenue`.
+It reads only `fct_business_metrics` from the dbt-generated `<DBT_SCHEMA>_marts`
+schema; it does not query staging, source, dimension, or other fact models.
+
+The ingestion history and quarantine data are also available through
+`GET /ingestion-batches` and `GET /quarantined-rows`. Both endpoints support
+`limit` (default 100, maximum 1000) and `offset` pagination. Quarantined rows
+can be filtered by `batch_id`, for example:
+`http://127.0.0.1:8000/quarantined-rows?batch_id=<batch-uuid>`. The response
+includes the stored redacted payload, validation errors, and source row metadata;
+the original unredacted input is not exposed.
