@@ -1,0 +1,33 @@
+|QUERY PLAN                                                                                                                                                                          |
+|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|Sort  (cost=2495.26..2502.02 rows=2704 width=128) (actual time=79.369..79.437 rows=696 loops=1)                                                                                     |
+|  Sort Key: d.year_month, (round(sum(l.total_revenue), 2)) DESC                                                                                                                     |
+|  Sort Method: quicksort  Memory: 114kB                                                                                                                                             |
+|  Buffers: shared hit=1409                                                                                                                                                          |
+|  ->  HashAggregate  (cost=2280.28..2341.12 rows=2704 width=128) (actual time=75.265..76.846 rows=696 loops=1)                                                                      |
+|        Group Key: d.year_month, r.route_key, r.origin_city, r.origin_state, r.destination_city, r.destination_state                                                                |
+|        Batches: 1  Memory Usage: 625kB                                                                                                                                             |
+|        Buffers: shared hit=1409                                                                                                                                                    |
+|        ->  Hash Join  (cost=2.74..2232.96 rows=2704 width=70) (actual time=0.861..37.545 rows=28165 loops=1)                                                                       |
+|              Hash Cond: (l.route_key = r.route_key)                                                                                                                                |
+|              Buffers: shared hit=1409                                                                                                                                              |
+|              ->  Nested Loop  (cost=0.41..2193.45 rows=2704 width=47) (actual time=0.754..19.063 rows=28165 loops=1)                                                               |
+|                    Buffers: shared hit=1408                                                                                                                                        |
+|                    ->  Seq Scan on dim_date d  (cost=0.00..203.05 rows=365 width=12) (actual time=0.613..1.719 rows=365 loops=1)                                                   |
+|                          Filter: ((full_date >= '2023-01-01'::date) AND (full_date < '2024-01-01'::date))                                                                          |
+|                          Rows Removed by Filter: 7305                                                                                                                              |
+|                          Buffers: shared hit=88                                                                                                                                    |
+|                    ->  Index Only Scan using idx_bench_fct_loads_date_route_revenue on fct_loads l  (cost=0.41..4.67 rows=78 width=43) (actual time=0.008..0.030 rows=77 loops=365)|
+|                          Index Cond: (load_date_key = d.date_key)                                                                                                                  |
+|                          Heap Fetches: 0                                                                                                                                           |
+|                          Buffers: shared hit=1320                                                                                                                                  |
+|              ->  Hash  (cost=1.59..1.59 rows=59 width=56) (actual time=0.083..0.085 rows=59 loops=1)                                                                               |
+|                    Buckets: 1024  Batches: 1  Memory Usage: 14kB                                                                                                                   |
+|                    Buffers: shared hit=1                                                                                                                                           |
+|                    ->  Seq Scan on dim_route r  (cost=0.00..1.59 rows=59 width=56) (actual time=0.026..0.044 rows=59 loops=1)                                                      |
+|                          Buffers: shared hit=1                                                                                                                                     |
+|Settings: search_path = 'dbt_dev_marts, "$user", public'                                                                                                                            |
+|Planning:                                                                                                                                                                           |
+|  Buffers: shared hit=10                                                                                                                                                            |
+|Planning Time: 0.681 ms                                                                                                                                                             |
+|Execution Time: 79.757 ms                                                                                                                                                           |

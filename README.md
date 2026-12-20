@@ -297,6 +297,14 @@ repository root:
 uv run --env-file .env uvicorn src.api:app --reload
 ```
 
+For the manual Airflow workflow, use `.\start-services.ps1` from PowerShell
+instead. It builds and starts the Airflow API server, scheduler, DAG processor,
+and their Compose dependencies, waits for their health checks, then starts
+FastAPI locally. It does not trigger the DAG or run ingestion/dbt; trigger the
+DAG manually in the Airflow UI after the services are ready. The Docker
+services remain running if you stop FastAPI with Ctrl+C; stop them separately
+with `docker compose down`.
+
 The API exposes `GET /metrics` and accepts an optional `question_id` query
 parameter, for example `http://127.0.0.1:8000/metrics?question_id=monthly_total_revenue`.
 It reads only `fct_business_metrics` from the dbt-generated `<DBT_SCHEMA>_marts`
