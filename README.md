@@ -2,6 +2,85 @@
 
 A Python, PostgreSQL, Airflow, and dbt project for ingesting logistics operations data, transforming it into analytics-ready warehouse models, and serving business metrics through a FastAPI API.
 
+## What this project does
+
+This project turns logistics operations data into trusted, queryable business metrics. It takes 12 CSV files covering customers, loads, trips, delivery events, fleet assets, fuel, maintenance, and safety; validates and loads the data into a PostgreSQL operational schema; transforms it with dbt into a dimensional analytics warehouse; and exposes the resulting metrics through a read-only FastAPI service.
+
+Airflow orchestrates the repeatable pipeline: check PostgreSQL, acquire and verify source files, apply database migrations, ingest the data, build the dbt models, and verify that the metrics mart contains results. Invalid records are captured in a separate quarantine schema with validation reasons and redacted sensitive values, rather than silently mixed into accepted data. The API also makes metrics and ingestion-quality history available to downstream consumers.
+
+In industry terms, this is an **ELT data platform** with a relational **OLTP source layer**, an **OLAP dimensional warehouse**, **workflow orchestration**, data-quality controls, and an API serving layer.
+
+## What I learned and applied
+
+- **Data modeling:** Separate normalized operational entities from analytics-oriented facts and dimensions; define table grains and key relationships; and use a star-schema approach for reporting.
+- **Reliable ingestion:** Validate untrusted CSV rows with typed schemas, check referential integrity and business rules, quarantine rejected rows with actionable reasons, redact sensitive fields, and use idempotent primary-key upserts for safe reruns.
+- **Warehouse history:** Use dbt staging and marts to make transformations modular and testable, and apply **Slowly Changing Dimension (SCD) Type 2** snapshots to retain selected customer, driver, and truck attribute history.
+- **Orchestration and operations:** Express task dependencies and retries as an Airflow DAG, separate Airflow metadata storage from the logistics database, and verify downstream outputs rather than treating task completion alone as success.
+- **Data quality and serving:** Test model uniqueness, not-null, relationship, and historical-range expectations; publish stable, endpoint-ready metrics; and paginate/filter API responses for consumers.
+- **End-to-end thinking:** Connect source acquisition, database design, ingestion, transformation, scheduling, observability through batch/quarantine records, and consumer access as one maintainable data workflow.
+
+## Architecture and data models
+
+The architecture diagram gives a component-level view of the pipeline. The workflow below focuses on execution order and the separate API consumer path.
+
+![Logistics pipeline architecture](ERD/capstone_pipeline_architecture.png)
+
+### Pipeline workflow
+
+```mermaid
+flowchart LR
+    Kaggle[Kaggle dataset] --> CSV[12 logistics CSV files]
+    Manual[Manual Airflow DAG trigger] --> Airflow
+
+    subgraph Airflow[Airflow orchestration]
+        DBReady[Wait for PostgreSQL]
+        Download[Download dataset if needed]
+        Files[Validate required CSV files]
+        Migrate[Apply SQL migrations]
+        Ingest[Validate rows and ingest]
+        DBTDeps[Install dbt packages]
+        DBTBuild[Build dbt models and tests]
+        Verify[Verify business metrics mart]
+
+        DBReady --> Migrate --> Ingest
+        Download --> Files --> Ingest
+        Ingest --> DBTDeps --> DBTBuild --> Verify
+    end
+
+    CSV --> Files
+    Ingest --> OLTP[(PostgreSQL logistics_oltp)]
+    Ingest -->|rejected rows| QuarantineDB[(PostgreSQL logistics_quarantine)]
+    OLTP --> Staging[dbt staging models]
+    Staging --> Warehouse[(dbt marts: facts and dimensions)]
+    DBTBuild --> Warehouse
+    Warehouse --> Metrics[fct_business_metrics]
+    Metrics --> API[FastAPI]
+    API --> Consumers[Analysts and downstream consumers]
+```
+
+The Airflow DAG is manually triggered and created paused; it does not schedule an automatic refresh. FastAPI is a separate consumer of the built metrics mart and is not started by the DAG.
+
+### ERDs and relationships
+
+The [OLTP ERD](ERD/capstone_OLTP_ERD.drawio.png) shows the normalized operational model. The [OLAP ERD](ERD/capstone_OLAP_ERD.drawio.png) shows the dbt dimensional warehouse. The [architecture diagram](ERD/capstone_pipeline_architecture.png) shows how the systems fit together.
+
+#### OLTP: operational relationships
+
+![OLTP entity relationship diagram](ERD/capstone_OLTP_ERD.drawio.png)
+
+- A **customer** and a **route** can each be associated with many **loads**; each load references one customer and route.
+- A **load** can be assigned to at most one **trip** in this model. A trip can reference a driver, truck, and trailer; those equipment/people records can each be reused across multiple trips over time.
+- A **trip** can have multiple **delivery events**, **fuel purchases**, and **safety incidents**. Delivery events also reference a load and facility; fuel purchases and safety incidents reference the related truck and driver when available.
+- A **truck** can have many **maintenance records**. Trucks, drivers, and facilities are master/reference entities used by operational activity.
+
+#### OLAP: analytics relationships
+
+![OLAP entity relationship diagram](ERD/capstone_OLAP_ERD.drawio.png)
+
+The warehouse organizes measurable activity into fact tables and descriptive context into dimensions. Its core facts are **loads**, **trips**, **delivery events**, and **fuel purchases**. They connect to dimensions such as **date**, **customer**, **route**, **driver**, **truck**, **trailer**, **facility**, **location**, and **load profile**, so metrics can be analyzed consistently by time, customer, equipment, route, and event context.
+
+`dim_date` is reused for different date roles—for example, load date, dispatch date, scheduled event date, actual event date, and purchase date. Customer, driver, and truck dimensions preserve selected attribute changes as SCD Type 2 history. The `fct_business_metrics` table then unions the individual report models into a common, API-friendly result shape.
+
 ## Overview
 
 The pipeline downloads or reads CSV data, validates and loads it into PostgreSQL, builds dbt staging and mart models, and exposes business metrics and ingestion-quality records through an API.
